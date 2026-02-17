@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>♠ Call Break - Score Tracker</title>
+  <meta name="description" content="A 4-player Call Break card game score tracker" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; border-color: hsl(150 15% 25%); }
+
+    :root {
+      --background: 150 25% 12%;
+      --foreground: 45 30% 90%;
+      --card: 150 20% 16%;
+      --primary: 45 70% 55%;
+      --primary-fg: 150 25% 10%;
+      --secondary: 150 15% 22%;
+      --muted-fg: 150 10% 55%;
+      --destructive: 0 72% 51%;
+      --border: 150 15% 25%;
+      --gold-light: 45 80% 70%;
+      --gold: 45 70% 55%;
+      --gold-dark: 40 60% 40%;
+      --felt: 150 25% 12%;
+      --felt-light: 150 20% 18%;
+      --radius: 0.75rem;
+    }
+
+    body {
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+    }
+
+    h1, h2, h3 { font-family: 'Playfair Display', serif; }
+
+    .text-gold-gradient {
+      background: linear-gradient(135deg, hsl(45 80% 70%), hsl(45 70% 55%), hsl(40 60% 40%));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .card-felt {
+      background: radial-gradient(ellipse at center, hsl(var(--felt-light)), hsl(var(--felt)));
+      border: 1px solid hsl(var(--border));
+      border-radius: var(--radius);
+      box-shadow: 0 0 20px hsl(45 70% 55% / 0.15), 0 0 40px hsl(45 70% 55% / 0.05);
+    }
+
+    header { text-align: center; padding: 1.5rem 0 2rem; }
+    header h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; letter-spacing: -0.025em; }
+    header p { color: hsl(var(--muted-fg)); font-size: 0.875rem; margin-top: 0.25rem; }
+
+    main { max-width: 42rem; margin: 0 auto; padding: 0 1rem 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+    .section { padding: 1.5rem; }
+    @media (min-width: 640px) { .section { padding: 2rem; } }
+
+    .section h2 { font-size: clamp(1.5rem, 3vw, 1.875rem); text-align: center; margin-bottom: 0.25rem; }
+    .section .subtitle { text-align: center; color: hsl(var(--muted-fg)); font-size: 0.875rem; margin-bottom: 1.5rem; }
+
+    /* Inputs */
+    .input-grid { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+    .input-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+    @media (min-width: 640px) { .input-grid.cols-4 { grid-template-columns: repeat(4, 1fr); } }
+
+    .input-wrap { position: relative; }
+    .input-wrap .suit { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); font-size: 1.25rem; color: hsl(var(--primary)); opacity: 0.8; }
+
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 0.75rem 1rem; border-radius: 0.5rem;
+      background: hsl(var(--secondary)); border: 1px solid hsl(var(--border));
+      color: hsl(var(--foreground)); font-family: 'Inter', sans-serif; font-size: 0.875rem;
+      outline: none; transition: box-shadow 0.2s, opacity 0.2s;
+    }
+    input:focus { box-shadow: 0 0 0 2px hsl(var(--primary)); }
+    input::placeholder { color: hsl(var(--muted-fg)); }
+    input[type="text"].with-suit { padding-left: 2.5rem; }
+    input[type="number"] { text-align: center; font-size: 1.125rem; font-weight: 700; -moz-appearance: textfield; }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"]:read-only { opacity: 0.2; pointer-events: none; }
+    input[type="number"].active-turn { 
+      box-shadow: 0 0 0 2px hsl(var(--primary)); 
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 2px hsl(var(--primary)); }
+      50% { box-shadow: 0 0 0 2px hsl(var(--primary)), 0 0 20px hsl(var(--primary) / 0.4); }
+    }
+
+    .num-label { text-align: center; font-weight: 600; font-size: 0.875rem; margin-bottom: 0.5rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .num-label.active-turn { color: hsl(var(--primary)); }
+
+    /* Buttons */
+    .btn {
+      width: 100%; padding: 0.75rem; border-radius: 0.5rem; border: none; cursor: pointer;
+      font-family: 'Playfair Display', serif; font-size: 1.125rem; font-weight: 700;
+      letter-spacing: 0.05em; transition: filter 0.2s;
+    }
+    .btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-fg)); }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+
+    .btn-reset {
+      width: auto; margin: 0 auto; display: block; padding: 0.5rem 1.5rem;
+      background: hsl(var(--secondary)); color: hsl(var(--muted-fg)); border: 1px solid hsl(var(--border));
+      font-family: 'Inter', sans-serif; font-size: 0.875rem; font-weight: 400;
+      border-radius: 0.5rem; cursor: pointer; transition: color 0.2s;
+    }
+    .btn-reset:hover { color: hsl(var(--foreground)); }
+
+    /* Score Table */
+    table { width: 100%; font-size: 0.875rem; border-collapse: collapse; }
+    thead tr { border-bottom: 1px solid hsl(var(--border)); }
+    th { padding: 0.5rem; font-weight: 600; }
+    th:first-child { text-align: left; color: hsl(var(--muted-fg)); }
+    th:not(:first-child) { text-align: center; }
+    tbody tr { border-bottom: 1px solid hsl(var(--border) / 0.5); }
+    td { padding: 0.75rem 0.5rem; }
+    td:first-child { color: hsl(var(--muted-fg)); font-weight: 500; }
+    td:not(:first-child) { text-align: center; }
+
+    .score { font-size: 1rem; font-weight: 700; }
+    .score.neg { color: hsl(var(--destructive)); }
+    .score.winner { color: hsl(var(--primary)); }
+    .score-detail { font-size: 0.75rem; color: hsl(var(--muted-fg)); }
+
+    tfoot tr { border-top: 2px solid hsl(var(--primary) / 0.3); }
+    tfoot td { font-family: 'Playfair Display', serif; font-weight: 700; }
+    tfoot td:first-child { color: hsl(var(--primary)); font-size: 1rem; }
+    .total { font-size: 1.125rem; }
+    .total.neg { color: hsl(var(--destructive)); }
+    .total.leader { color: hsl(var(--primary)); }
+    .crown { display: block; font-size: 0.75rem; margin-top: 0.125rem; }
+
+    .hidden { display: none; }
+
+    .alert-message {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: hsl(var(--card));
+      border: 2px solid hsl(var(--destructive));
+      border-radius: var(--radius);
+      padding: 2rem;
+      max-width: 400px;
+      width: 90%;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+      z-index: 1000;
+      text-align: center;
+    }
+
+    .alert-message h3 {
+      color: hsl(var(--destructive));
+      margin-bottom: 1rem;
+      font-size: 1.5rem;
+    }
+
+    .alert-message p {
+      color: hsl(var(--foreground));
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+
+    .alert-message button {
+      padding: 0.75rem 2rem;
+      background: hsl(var(--primary));
+      color: hsl(var(--primary-fg));
+      border: none;
+      border-radius: 0.5rem;
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: filter 0.2s;
+    }
+
+    .alert-message button:hover {
+      filter: brightness(1.1);
+    }
+
+    .alert-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      z-index: 999;
+    }
+
+    .warning-toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: hsl(var(--destructive));
+      color: white;
+      padding: 1rem 1.5rem;
+      border-radius: 0.5rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      z-index: 1000;
+      font-weight: 600;
+      animation: slideDown 0.3s ease-out;
+    }
+
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 class="text-gold-gradient">♠ Call Break</h1>
+    <p>Score Tracker</p>
+  </header>
+
+  <main>
+    <!-- Setup Phase -->
+    <div id="setup" class="card-felt section">
+      <h2 class="text-gold-gradient">Player Setup</h2>
+      <p class="subtitle">&nbsp;</p>
+      <div class="input-grid cols-2">
+        <div class="input-wrap"><span class="suit">♠</span><input type="text" class="with-suit player-name" data-idx="0" placeholder="Player 1" maxlength="15"></div>
+        <div class="input-wrap"><span class="suit">♥</span><input type="text" class="with-suit player-name" data-idx="1" placeholder="Player 2" maxlength="15"></div>
+        <div class="input-wrap"><span class="suit">♦</span><input type="text" class="with-suit player-name" data-idx="2" placeholder="Player 3" maxlength="15"></div>
+        <div class="input-wrap"><span class="suit">♣</span><input type="text" class="with-suit player-name" data-idx="3" placeholder="Player 4" maxlength="15"></div>
+      </div>
+      <div class="input-grid cols-2" style="margin-bottom: 1.5rem;">
+        <div>
+          <label for="numRounds" style="display: block; text-align: center; font-weight: 600; margin-bottom: 0.5rem; color: hsl(var(--primary));">Number of Rounds</label>
+          <input type="number" id="numRounds" min="1" max="20" value="5" placeholder="5" style="margin: 0 auto; display: block;">
+        </div>
+        <div>
+          <label for="fineAmount" style="display: block; text-align: center; font-weight: 600; margin-bottom: 0.5rem; color: hsl(var(--destructive));">Fine Amount (4th)</label>
+          <input type="number" id="fineAmount" min="0" step="10" value="0" placeholder="0" style="margin: 0 auto; display: block;">
+        </div>
+      </div>
+      <button id="startBtn" class="btn btn-primary" disabled>Deal Cards ♠</button>
+    </div>
+
+    <!-- Call Phase -->
+    <div id="callPhase" class="card-felt section hidden">
+      <h2 class="text-gold-gradient">Enter Calls</h2>
+      <p class="subtitle" id="callSubtitle"></p>
+      <div class="input-grid cols-2 cols-4" id="callInputs"></div>
+      <button id="lockCallsBtn" class="btn btn-primary">Lock Calls 🔒</button>
+    </div>
+
+    <!-- Hands Phase -->
+    <div id="handsPhase" class="card-felt section hidden">
+      <h2 class="text-gold-gradient">Enter Hands Made</h2>
+      <p class="subtitle" id="handsSubtitle"></p>
+      <div class="input-grid cols-2 cols-4" id="handsInputs"></div>
+      <button id="submitHandsBtn" class="btn btn-primary">Submit Hands ✋</button>
+    </div>
+
+    <!-- Score Table -->
+    <div id="scoreboard" class="card-felt section hidden" style="overflow-x:auto;">
+      <h2 class="text-gold-gradient" style="margin-bottom:1rem;">Scoreboard</h2>
+      <table>
+        <thead><tr id="tableHead"></tr></thead>
+        <tbody id="tableBody"></tbody>
+        <tfoot><tr id="tableFoot"></tr></tfoot>
+      </table>
+    </div>
+
+    <button id="resetBtn" class="btn-reset hidden">Reset Game</button>
+  </main>
+
+  <script>
+    const state = {
+      players: ['', '', '', ''],
+      rounds: [],
+      totalRounds: 5,
+      fineAmount: 0,
+      phase: 'setup',
+      currentCalls: [null, null, null, null],
+      currentHands: ['', '', '', ''],
+      activePlayerIndex: 0,
+      firstCallPlayer: 0
+    };
+
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => document.querySelectorAll(s);
+
+    const STORAGE_KEY = 'callbreak_session';
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return false;
+        const parsed = JSON.parse(saved);
+        Object.assign(state, parsed);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function clearState() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
+
+    function showAlert(title, message) {
+      const overlay = document.createElement('div');
+      overlay.className = 'alert-overlay';
+      
+      const alertBox = document.createElement('div');
+      alertBox.className = 'alert-message';
+      alertBox.innerHTML = `
+        <h3>${title}</h3>
+        <p>${message}</p>
+        <button onclick="this.parentElement.parentElement.remove(); this.parentElement.remove();">OK</button>
+      `;
+      
+      document.body.appendChild(overlay);
+      document.body.appendChild(alertBox);
+      
+      overlay.addEventListener('click', () => {
+        overlay.remove();
+        alertBox.remove();
+      });
+    }
+
+    function showWarning(message) {
+      const toast = document.createElement('div');
+      toast.className = 'warning-toast';
+      toast.textContent = message;
+      
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(-50%) translateY(-20px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function calcScore(call, made) {
+      return made >= call ? call * 10 + (made - call) : -(call * 10);
+    }
+
+    function getTotals() {
+      return [0,1,2,3].map(i => state.rounds.reduce((s, r) => s + r.scores[i], 0));
+    }
+
+    function updateUI() {
+      $('#setup').classList.toggle('hidden', state.phase !== 'setup');
+      $('#callPhase').classList.toggle('hidden', state.phase !== 'call');
+      $('#handsPhase').classList.toggle('hidden', state.phase !== 'hands');
+      $('#resetBtn').classList.toggle('hidden', state.phase === 'setup');
+      renderScoreboard();
+    }
+
+    function buildNumInputs(container, names, phase) {
+      container.innerHTML = '';
+      const isCall = phase === 'call';
+      names.forEach((name, i) => {
+        const col = document.createElement('div');
+        col.innerHTML = `<div class="num-label">${name}</div><input type="number" min="${isCall?1:0}" max="13" placeholder="${isCall?'1-13':'0-13'}" data-idx="${i}">`;
+        container.appendChild(col);
+      });
+    }
+
+    function showCallPhase() {
+      // Check if game is complete
+      if (state.rounds.length >= state.totalRounds) {
+        showGameComplete();
+        return;
+      }
+      
+      state.phase = 'call';
+      state.currentCalls = [null, null, null, null];
+      
+      // Rotate the starting player for calls
+      state.firstCallPlayer = state.rounds.length % 4;
+      state.activePlayerIndex = state.firstCallPlayer;
+      
+      const rn = state.rounds.length + 1;
+      $('#callSubtitle').textContent = `Round ${rn}/${state.totalRounds} — ${state.players[state.activePlayerIndex]}'s turn to call`;
+      buildNumInputs($('#callInputs'), state.players, 'call');
+      
+      // Set up cyclic call inputs
+      const inputs = $$('#callInputs input');
+      inputs.forEach((input, idx) => {
+        if (idx !== state.activePlayerIndex) {
+          input.readOnly = true;
+        } else {
+          input.classList.add('active-turn');
+          input.parentElement.querySelector('.num-label').classList.add('active-turn');
+          setTimeout(() => input.focus(), 100);
+        }
+      });
+      
+      // Update lock button state
+      updateLockCallsButton();
+      saveState();
+      updateUI();
+    }
+
+    function updateLockCallsButton() {
+      const inputs = $$('#callInputs input');
+      if (!inputs.length) return;
+      const activeInput = inputs[state.activePlayerIndex];
+      const val = activeInput ? parseInt(activeInput.value) : NaN;
+      $('#lockCallsBtn').disabled = isNaN(val) || val < 1 || val > 13;
+      
+      const remaining = state.currentCalls.filter(c => c === null).length;
+      $('#lockCallsBtn').textContent = remaining === 1 ? 'Lock Last Call 🔒' : 'Lock Call 🔒';
+    }
+
+    function moveToNextPlayer() {
+      const inputs = $$('#callInputs input');
+      
+      // Find next player who hasn't made a call
+      let attempts = 0;
+      do {
+        state.activePlayerIndex = (state.activePlayerIndex + 1) % 4;
+        attempts++;
+        if (attempts > 4) break; // Safety check
+      } while (state.currentCalls[state.activePlayerIndex] !== null && attempts <= 4);
+      
+      // Check if all calls are made
+      const allCallsMade = state.currentCalls.every(c => c !== null);
+      
+      if (!allCallsMade) {
+        // Update UI for next player
+        inputs.forEach((input, idx) => {
+          input.classList.remove('active-turn');
+          input.parentElement.querySelector('.num-label').classList.remove('active-turn');
+          
+          if (idx === state.activePlayerIndex) {
+            input.readOnly = false;
+            input.classList.add('active-turn');
+            input.parentElement.querySelector('.num-label').classList.add('active-turn');
+            setTimeout(() => input.focus(), 100);
+          }
+        });
+        
+        const rn = state.rounds.length + 1;
+        $('#callSubtitle').textContent = `Round ${rn} — ${state.players[state.activePlayerIndex]}'s turn to call`;
+      }
+      
+      updateLockCallsButton();
+    }
+
+    function showHandsPhase() {
+      state.phase = 'hands';
+      state.currentHands = ['','','',''];
+      const rn = state.rounds.length + 1;
+      $('#handsSubtitle').textContent = `Round ${rn}/${state.totalRounds} — How many hands did each player actually win?`;
+      buildNumInputs($('#handsInputs'), state.players, 'hands');
+      saveState();
+      updateUI();
+    }
+
+    function showGameComplete() {
+      state.phase = 'complete';
+      $('#callPhase').classList.add('hidden');
+      $('#handsPhase').classList.add('hidden');
+      $('#scoreboard').classList.remove('hidden');
+      
+      const totals = getTotals();
+      
+      // Create array of players with their scores and sort by score (descending)
+      const playerScores = totals.map((score, idx) => ({
+        name: state.players[idx],
+        score: score,
+        index: idx
+      })).sort((a, b) => b.score - a.score);
+      
+      // Build compact table message
+      let message = '';
+      
+      for (let i = 0; i < playerScores.length; i++) {
+        const position = i + 1;
+        const positionEmoji = position === 1 ? '🥇' : position === 2 ? '🥈' : position === 3 ? '🥉' : '4️⃣';
+        const score = playerScores[i].score > 0 ? `+${playerScores[i].score}` : playerScores[i].score;
+        
+        // Add fine for 4th position only
+        if (position === 4 && state.fineAmount > 0) {
+          message += `${positionEmoji} ${playerScores[i].name}: ${score} 💸${state.fineAmount}\n`;
+        } else {
+          message += `${positionEmoji} ${playerScores[i].name}: ${score}\n`;
+        }
+      }
+      
+      showAlert('🎊 Game Complete', message.trim());
+      
+      updateUI();
+    }
+    
+    function getOrdinalSuffix(num) {
+      const j = num % 10;
+      const k = num % 100;
+      if (j === 1 && k !== 11) return 'st';
+      if (j === 2 && k !== 12) return 'nd';
+      if (j === 3 && k !== 13) return 'rd';
+      return 'th';
+    }
+
+    function renderScoreboard() {
+      if (state.rounds.length === 0) { $('#scoreboard').classList.add('hidden'); return; }
+      $('#scoreboard').classList.remove('hidden');
+
+      const head = $('#tableHead');
+      head.innerHTML = `<th>Round</th>${state.players.map(n => `<th>${n}</th>`).join('')}`;
+
+      const body = $('#tableBody');
+      body.innerHTML = state.rounds.map((r, ri) => {
+        const maxS = Math.max(...r.scores);
+        return `<tr><td>R${ri+1}</td>${r.scores.map((s, pi) => {
+          const cls = s < 0 ? 'neg' : s === maxS ? 'winner' : '';
+          return `<td><div class="score ${cls}">${s>0?'+'+s:s}</div><div class="score-detail">(${r.calls[pi]}→${r.hands[pi]})</div></td>`;
+        }).join('')}</tr>`;
+      }).join('');
+
+      const totals = getTotals();
+      const maxT = Math.max(...totals);
+      const minT = Math.min(...totals);
+      const foot = $('#tableFoot');
+      foot.innerHTML = `<td>Total</td>${totals.map((t, i) => {
+        const isLeader = t === maxT;
+        const isLoser = t === minT && state.fineAmount > 0;
+        const cls = t < 0 ? 'neg' : isLeader ? 'leader' : '';
+        return `<td><span class="total ${cls}">${t>0?'+'+t:t}</span>${isLeader?'<span class="crown">👑</span>':''}${isLoser?'<span class="crown" style="color: hsl(var(--destructive));">💸</span>':''}</td>`;
+      }).join('')}`;
+    }
+
+    // Event: player names
+    document.addEventListener('input', (e) => {
+      if (e.target.classList.contains('player-name')) {
+        state.players[+e.target.dataset.idx] = e.target.value;
+        $('#startBtn').disabled = !state.players.every(n => n.trim().length > 0);
+      }
+      
+      // Number of rounds input
+      if (e.target.id === 'numRounds') {
+        const val = parseInt(e.target.value);
+        if (!isNaN(val) && val >= 1 && val <= 20) {
+          state.totalRounds = val;
+        }
+      }
+      
+      // Fine amount input
+      if (e.target.id === 'fineAmount') {
+        const val = parseInt(e.target.value);
+        if (!isNaN(val) && val >= 0) {
+          state.fineAmount = val;
+        }
+      }
+    });
+
+    // Event: call inputs with cyclic rotation
+    document.addEventListener('input', (e) => {
+      if (e.target.closest('#callInputs') && e.target.type === 'number') {
+        const idx = +e.target.dataset.idx;
+        if (idx === state.activePlayerIndex) {
+          updateLockCallsButton();
+        }
+      }
+    });
+
+    $('#startBtn').addEventListener('click', () => { if (state.players.every(n => n.trim())) showCallPhase(); });
+
+    $('#lockCallsBtn').addEventListener('click', () => {
+      const activeInput = $$('#callInputs input')[state.activePlayerIndex];
+      const val = parseInt(activeInput.value);
+      
+      if (isNaN(val) || val < 1 || val > 13) return;
+      
+      // Lock current player's call
+      state.currentCalls[state.activePlayerIndex] = val;
+      activeInput.readOnly = true;
+      activeInput.classList.remove('active-turn');
+      activeInput.parentElement.querySelector('.num-label').classList.remove('active-turn');
+      saveState();
+      
+      // Check if all calls are done
+      if (state.currentCalls.every(c => c !== null)) {
+        showHandsPhase();
+        return;
+      }
+      
+      // Move to next player
+      moveToNextPlayer();
+      
+      // Update button label
+      const remaining = state.currentCalls.filter(c => c === null).length;
+      $('#lockCallsBtn').textContent = remaining === 1 ? 'Lock Last Call 🔒' : `Lock Call 🔒`;
+    });
+
+    $('#submitHandsBtn').addEventListener('click', () => {
+      const inputs = $$('#handsInputs input');
+      const vals = [...inputs].map(el => parseInt(el.value));
+      if (vals.some(v => isNaN(v) || v < 0 || v > 13)) return;
+      
+      // Check if total hands made exceed 13 and prevent submission
+      const handsSum = vals.reduce((a, b) => a + b, 0);
+      if (handsSum != 13) {
+        showWarning(`⚠️ Warning: Invalid call! Please re-enter hands.`);
+        return;
+      }
+      
+      state.currentHands = vals;
+      const scores = state.currentCalls.map((c, i) => calcScore(c, vals[i]));
+      state.rounds.push({ calls: [...state.currentCalls], hands: [...state.currentHands], scores });
+      saveState();
+      showCallPhase();
+    });
+
+    $('#resetBtn').addEventListener('click', () => {
+      state.players = ['','','',''];
+      state.rounds = [];
+      state.totalRounds = 5;
+      state.fineAmount = 0;
+      state.phase = 'setup';
+      state.activePlayerIndex = 0;
+      state.firstCallPlayer = 0;
+      $$('.player-name').forEach(el => { el.value = ''; });
+      $('#numRounds').value = '5';
+      $('#fineAmount').value = '0';
+      $('#startBtn').disabled = true;
+      clearState();
+      updateUI();
+    });
+
+    // Restore session from localStorage on page load
+    if (loadState()) {
+      // Repopulate player name inputs
+      $$('.player-name').forEach((el, i) => { el.value = state.players[i] || ''; });
+      $('#startBtn').disabled = !state.players.every(n => n.trim().length > 0);
+      $('#numRounds').value = state.totalRounds;
+      $('#fineAmount').value = state.fineAmount;
+
+      if (state.phase === 'call') {
+        const rn = state.rounds.length + 1;
+        $('#callSubtitle').textContent = `Round ${rn}/${state.totalRounds} — ${state.players[state.activePlayerIndex]}'s turn to call`;
+        buildNumInputs($('#callInputs'), state.players, 'call');
+        const inputs = $$('#callInputs input');
+        inputs.forEach((input, idx) => {
+          if (state.currentCalls[idx] !== null) {
+            input.value = state.currentCalls[idx];
+            input.readOnly = true;
+          } else if (idx === state.activePlayerIndex) {
+            input.classList.add('active-turn');
+            input.parentElement.querySelector('.num-label').classList.add('active-turn');
+            setTimeout(() => input.focus(), 100);
+          } else {
+            input.readOnly = true;
+          }
+        });
+        updateLockCallsButton();
+      } else if (state.phase === 'hands') {
+        const rn = state.rounds.length + 1;
+        $('#handsSubtitle').textContent = `Round ${rn}/${state.totalRounds} — How many hands did each player actually win?`;
+        buildNumInputs($('#handsInputs'), state.players, 'hands');
+      } else if (state.phase === 'complete') {
+        $('#callPhase').classList.add('hidden');
+        $('#handsPhase').classList.add('hidden');
+      }
+    }
+
+    updateUI();
+  </script>
+</body>
+</html>
